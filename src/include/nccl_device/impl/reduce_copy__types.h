@@ -27,6 +27,17 @@ struct OpSum {
   }
 };
 
+// PyTorch builds with __CUDA_NO_HALF_OPERATORS__, so the generic operator+
+// expression does not compile for half. sm_61 also takes the scalar fallback
+// in reducePack(); use fp32 arithmetic there and keep half only as storage.
+template <>
+struct OpSum<half> {
+  using EltType = half;
+  NCCL_DEVICE_INLINE half operator()(const half& a, const half& b) const {
+    return __float2half(__half2float(a) + __half2float(b));
+  }
+};
+
 // Helper trait to create accumulator reduction operator from RedOp
 // Maps RedOp (e.g., OpSum<T>) to accumulator reduction operator (e.g., OpSum<AccEltType>)
 template <typename RedOp, typename AccEltType>
